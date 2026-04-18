@@ -1,0 +1,55 @@
+// 청약콕 — Announcement & House models
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// 공고 (LH)
+model Announcement {
+  id           String   @id @default(uuid())
+  title        String
+  region       String
+  /// 공고중 | 접수중 | 접수마감 | 정정공고중
+  status       String
+  /// 행복주택·매입임대 등 표시용 유형 (목록 컬럼)
+  noticeCategory String?
+  /// 원문 게시일 (없으면 null — 프론트는 createdAt 폴백 가능)
+  postedAt       DateTime?
+  /// 접수 마감일 등
+  applyEndAt     DateTime?
+  /// RENT | SALE (MVP 필터용)
+  listingType  String   @default("RENT")
+  source       String
+  /// 외부 시스템 식별자 (PAN_ID 등) — 수집 시 중복 제거용
+  externalRef  String?
+  /// 원문/안내 페이지 URL
+  url          String
+  /// 상세 PDF (없으면 url을 프론트에서 사용)
+  pdfUrl       String?
+  createdAt    DateTime @default(now())
+  houses       House[]
+
+  @@index([source, externalRef])
+  @@index([source, url])
+}
+
+/// 단지/세대 단위 주택 정보 (엑셀 정규화 결과)
+model House {
+  id             String   @id @default(uuid())
+  announcementId String
+  region         String
+  rooms          Int
+  area           Float
+  price          Int
+  lat            Float
+  lng            Float
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@index([announcementId])
+}

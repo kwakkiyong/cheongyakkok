@@ -1,0 +1,22 @@
+{
+  "name": "cheongyakkok",
+  "private": true,
+  "description": "청약콕 — LH/SH 공고·세대 목록 MVP",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run start:dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "lint": "npm run lint -w backend && npm run lint -w frontend",
+    "test": "npm run test -w backend",
+    "test:e2e": "npm run test:e2e -w frontend",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down",
+    "docker:rebuild": "bash scripts/docker-rebuild.sh"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}
