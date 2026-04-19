@@ -1,49 +1,25 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: cheongyakkok
-      POSTGRES_PASSWORD: cheongyakkok
-      POSTGRES_DB: cheongyakkok
-    # 호스트 5432가 이미 쓰이는 경우가 많아 외부 전용 포트는 5433
-    ports:
-      - "5433:5432"
-    volumes:
-      - cheongyakkok_pg:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cheongyakkok -d cheongyakkok"]
-      interval: 3s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-
   api:
     build:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
-    # CRAWL_* 등은 backend/.env 에서 로드 (같은 키는 아래 environment 가 우선)
     env_file:
       - ./backend/.env
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgresql://cheongyakkok:cheongyakkok@postgres:5432/cheongyakkok?schema=public
       PORT: "3000"
-      CORS_ORIGIN: http://localhost:8080,http://127.0.0.1:8080
-      # 선택: 엑셀 LLM 매핑·주소 정규화·카카오 지오코딩 (미설정 시 키워드 매핑 + 좌표 목값)
+      # 웹(8080) + Vite 개발(5173) + LAN에서 접속 시 본인 IP:포트를 추가
+      CORS_ORIGIN: http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173
       # OPENAI_API_KEY: ""
       # OPENAI_BASE_URL: https://api.openai.com/v1
       # OPENAI_MODEL: gpt-4o-mini
+      # OPENAI_PDF_EXTRACT_TIMEOUT_MS: "300000"
+      # OPENAI_PDF_CHUNK_LINES: "48"
+      # OPENAI_PDF_CHUNK_CONCURRENCY: "3"
       # NORMALIZE_ADDRESS_WITH_LLM: "false"
       # KAKAO_API_KEY: ""
-      # LH 크롤(Playwright): backend/.env.example 참고 (기동 크롤은 CRAWL_ON_STARTUP)
-      # INGEST_SECRET: ""
-      # CRAWL_ON_STARTUP: "false"
-    depends_on:
-      postgres:
-        condition: service_healthy
 
   web:
     build:
@@ -51,12 +27,10 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_URL: http://localhost:3000
-        VITE_KAKAO_MAP_KEY: ""
+        # ${VITE_KAKAO_MAP_KEY} 는 루트 .env + npm run docker:up 이 넘기는 frontend/.env 에서 채워집니다.
+        VITE_KAKAO_MAP_KEY: ${VITE_KAKAO_MAP_KEY:-}
     restart: unless-stopped
     ports:
       - "8080:80"
     depends_on:
       - api
-
-volumes:
-  cheongyakkok_pg:

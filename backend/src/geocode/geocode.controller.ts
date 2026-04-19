@@ -11,7 +11,7 @@ export class GeocodeController {
     const result = await this.geocodeService.geocode(body.address);
     if (!result) {
       throw new NotFoundException(
-        '해당 주소의 좌표를 찾지 못했습니다. 주소를 확인하거나 KAKAO_API_KEY 설정을 확인하세요.',
+        '해당 주소를 찾지 못했습니다. 입력을 확인해주세요.',
       );
     }
     return { lat: result.lat, lng: result.lng };

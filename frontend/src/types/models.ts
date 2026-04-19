@@ -1,22 +1,5 @@
-export type Announcement = {
-  id: string
-  title: string
-  region: string
-  status: string
-  noticeCategory: string | null
-  postedAt: string | null
-  applyEndAt: string | null
-  listingType: string
-  source: 'LH'
-  externalRef?: string | null
-  url: string
-  pdfUrl: string | null
-  createdAt: string
-}
-
-export type House = {
-  id: string
-  announcementId: string
+/** 파싱된 세대 한 줄 (서버 응답, id 없음) */
+export type ParsedHousingRow = {
   region: string
   rooms: number
   area: number
@@ -25,6 +8,7 @@ export type House = {
   lng: number
 }
 
-export type AnnouncementDetail = Announcement & {
-  houses: House[]
+/** 화면·지도용 — 클라이언트에서 id 부여 */
+export type House = ParsedHousingRow & {
+  id: string
 }

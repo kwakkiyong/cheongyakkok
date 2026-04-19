@@ -1,28 +1,25 @@
 # 청약콕 (CheongyakKok)
 
-LH·SH 등 청약 공고와 세대 목록을 모아 보는 웹 서비스 MVP입니다.  
-**NestJS + PostgreSQL(Prisma)** 백엔드와 **React(Vite) + Tailwind** 프론트엔드로 구성된 모노레포입니다.
+공고 주택 목록 파일(PDF·Excel·CSV)을 업로드해 파싱하고, 필터·지도·직장(회사) 주소 기준 거리로 세대를 보는 웹 앱입니다.  
+**NestJS** 백엔드(파싱·지오코딩 API)와 **React(Vite) + Tailwind** 프론트로 구성된 모노레포입니다. DB는 사용하지 않습니다.
 
 ## 구성
 
 | 구분 | 기술 |
 |------|------|
-| 백엔드 | Node.js, NestJS, Prisma, PostgreSQL, exceljs |
-| 프론트엔드 | React, TypeScript, Vite, Tailwind CSS, TanStack Query / Table |
-| 인프라(선택) | Docker Compose(Postgres, API, 정적 웹) |
+| 백엔드 | Node.js, NestJS, exceljs, pdf-parse, (선택) OpenAI 호환 API·카카오 지오코딩 |
+| 프론트엔드 | React, TypeScript, Vite, Tailwind CSS |
+| 인프라(선택) | Docker Compose(API, 정적 웹) |
 
 ## 빠른 시작
 
-**구동 절차(환경 변수, DB, 마이그레이션, 스크립트)는 다음 문서를 참고하세요.**
-
-→ **[docs/README.md](./docs/README.md)** (구동·Docker 안내)
+→ **[docs/README.md](./docs/README.md)** (환경 변수, 로컬/Docker)
 
 요약:
 
 1. 루트에서 `npm install`
-2. PostgreSQL 실행(Docker 또는 로컬)
-3. `backend`에서 `.env` 설정 후 `prisma migrate deploy` · 필요 시 `prisma db seed`
-4. 루트에서 `npm run dev` 또는 `backend` / `frontend` 각각 실행
+2. `backend/.env` 설정(`.env.example` 참고). PDF 파싱에는 `OPENAI_API_KEY` 필요.
+3. 루트에서 `npm run dev` 또는 Docker로 `npm run docker:up`
 
 ## 루트 npm 스크립트
 

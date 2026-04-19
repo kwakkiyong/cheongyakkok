@@ -40,7 +40,8 @@ cp .env.example .env
 
 | 변수 | 설명 |
 |------|------|
-| `VITE_API_URL` | API 베이스 URL (예: `http://localhost:3000`) |
+| `VITE_API_URL` | **프로덕션 빌드**용 API 베이스 URL (`npm run dev`에서는 사용하지 않음) |
+| `VITE_DEV_API_URL` | (선택) 개발 서버에서만 다른 호스트 API로 직접 요청할 때 |
 
 ## 개발 서버
 

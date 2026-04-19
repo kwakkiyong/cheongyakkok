@@ -5,11 +5,16 @@ import {
   useRef,
   useState,
 } from 'react'
+import { btnToolbar } from '../lib/ui-styles'
 import type { House } from '../types/models'
 
 export type MapHousePoint = Pick<House, 'id' | 'lat' | 'lng'>
 
 const MAP_SCRIPT_BASE = 'https://dapi.kakao.com/v2/maps/sdk.js'
+
+/** 스크립트 로드 거부(403 등)·차단 시 onerror. 콘솔에 플랫폼(Web 도메인)·JS 키 확인 안내 */
+const KAKAO_SDK_LOAD_FAILED_HINT =
+  'Kakao Map SDK 로드 실패. 카카오 개발자 콘솔에서 (1) JavaScript 키를 쓰는지, (2) [플랫폼] Web에 이 페이지 출처를 등록했는지 확인하세요. 예: http://localhost:5173 · http://127.0.0.1:5173 · http://localhost:8080. 광고 차단·회사망 차단도 확인하세요.'
 
 type KakaoLatLng = { getLat: () => number; getLng: () => number }
 type KakaoMap = {
@@ -49,6 +54,16 @@ declare global {
 
 let sdkLoadPromise: Promise<void> | null = null
 
+function resetKakaoSdkLoader(): void {
+  sdkLoadPromise = null
+  for (const el of document.querySelectorAll(`script[src^="${MAP_SCRIPT_BASE}"]`)) {
+    el.remove()
+  }
+  if (window.kakao?.maps) {
+    delete (window as unknown as { kakao?: unknown }).kakao
+  }
+}
+
 function loadKakaoMapSdk(appKey: string): Promise<void> {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('no window'))
@@ -59,13 +74,18 @@ function loadKakaoMapSdk(appKey: string): Promise<void> {
   if (sdkLoadPromise) return sdkLoadPromise
 
   sdkLoadPromise = new Promise((resolve, reject) => {
+    const fail = (msg: string) => {
+      resetKakaoSdkLoader()
+      reject(new Error(msg))
+    }
+
     const existing = document.querySelector(
       `script[src^="${MAP_SCRIPT_BASE}"]`,
     ) as HTMLScriptElement | null
     if (existing) {
       const onLoad = () => {
         if (!window.kakao?.maps) {
-          reject(new Error('Kakao SDK 초기화 실패'))
+          fail('Kakao SDK 초기화 실패. JavaScript 키·플랫폼 Web 도메인을 확인하세요.')
           return
         }
         window.kakao.maps.load(() => resolve())
@@ -75,9 +95,7 @@ function loadKakaoMapSdk(appKey: string): Promise<void> {
         return
       }
       existing.addEventListener('load', onLoad)
-      existing.addEventListener('error', () =>
-        reject(new Error('Kakao Map SDK 로드 실패')),
-      )
+      existing.addEventListener('error', () => fail(KAKAO_SDK_LOAD_FAILED_HINT))
       return
     }
 
@@ -86,12 +104,12 @@ function loadKakaoMapSdk(appKey: string): Promise<void> {
     script.src = `${MAP_SCRIPT_BASE}?autoload=false&appkey=${encodeURIComponent(appKey)}`
     script.onload = () => {
       if (!window.kakao?.maps) {
-        reject(new Error('Kakao SDK 초기화 실패'))
+        fail('Kakao SDK 초기화 실패. JavaScript 키·플랫폼 Web 도메인을 확인하세요.')
         return
       }
       window.kakao.maps.load(() => resolve())
     }
-    script.onerror = () => reject(new Error('Kakao Map SDK 로드 실패'))
+    script.onerror = () => fail(KAKAO_SDK_LOAD_FAILED_HINT)
     document.head.appendChild(script)
   })
 
@@ -112,12 +130,15 @@ export type MapViewProps = {
   houses: MapHousePoint[]
   selectedHouseId: string | null
   onSelectHouse: (id: string) => void
+  /** 부모 flex 높이에 맞출 때 `h-full min-h-0` 등 */
+  className?: string
 }
 
 export function MapView({
   houses,
   selectedHouseId,
   onSelectHouse,
+  className = '',
 }: MapViewProps) {
   const appKey = import.meta.env.VITE_KAKAO_MAP_KEY as string | undefined
   const [mapEl, setMapEl] = useState<HTMLDivElement | null>(null)
@@ -215,6 +236,15 @@ export function MapView({
     mapRef.current.setLevel(4)
   }, [selectedHouseId, phase])
 
+  useEffect(() => {
+    if (phase !== 'ready' || !mapEl || !mapRef.current) return
+    const ro = new ResizeObserver(() => {
+      mapRef.current?.relayout()
+    })
+    ro.observe(mapEl)
+    return () => ro.disconnect()
+  }, [mapEl, phase])
+
   const goMyLocation = useCallback(() => {
     if (!mapRef.current || !window.kakao?.maps) return
     if (!navigator.geolocation) {
@@ -238,21 +268,25 @@ export function MapView({
 
   if (phase === 'no-key') {
     return (
-      <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-[#e5e7eb] bg-[#f8fafc] p-6 text-center text-sm text-slate-600">
+      <div
+        className={`flex h-full min-h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-blue-200/75 bg-blue-50/35 p-6 text-center text-sm text-slate-600 ${className}`}
+      >
         <p className="font-medium text-slate-800">카카오 지도</p>
-        <p className="mt-2 max-w-sm leading-relaxed">
-          브라우저 지도를 쓰려면{' '}
-          <code className="rounded bg-slate-200/80 px-1.5 py-0.5 text-xs">
+        <p className="mt-2 max-w-sm text-pretty leading-relaxed">
+          지도는{' '}
+          <code className="whitespace-nowrap rounded bg-blue-100/70 px-1.5 py-0.5 text-xs text-slate-800">
             VITE_KAKAO_MAP_KEY
-          </code>
-          (JavaScript 키)를 설정하고 프론트를 다시 빌드하세요.
+          </code>{' '}
+          (JS 키) 설정 후 프론트를 다시 빌드하세요.
         </p>
       </div>
     )
   }
 
   return (
-    <div className="relative flex min-h-[320px] flex-col overflow-hidden rounded-xl border border-[#e5e7eb] bg-[#eef2f7] shadow-sm">
+    <div
+      className={`relative flex h-full min-h-[280px] flex-1 flex-col overflow-hidden rounded-xl border border-blue-100/80 bg-linear-to-b from-blue-50/25 to-slate-100/90 shadow-sm ring-1 ring-blue-950/4 ${className}`}
+    >
       {phase === 'loading' ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 text-sm text-slate-600 backdrop-blur-[2px]">
           지도 불러오는 중…
@@ -263,12 +297,12 @@ export function MapView({
           {errorMsg}
         </div>
       ) : null}
-      <div className="flex items-center justify-end gap-2 border-b border-[#e5e7eb] bg-white px-2 py-2">
+      <div className="flex items-center justify-end gap-2 border-b border-blue-100/70 bg-white/95 px-2 py-2">
         <button
           type="button"
           onClick={goMyLocation}
           disabled={phase !== 'ready'}
-          className="cursor-pointer rounded-lg border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className={`${btnToolbar} shrink-0`}
         >
           내 위치
         </button>

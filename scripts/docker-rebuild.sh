@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
-# 프로젝트 의존성/락파일을 맞춘 뒤 Docker 스택을 재빌드·기동합니다.
-# (backend는 Docker가 backend/package-lock.json 만 복사하므로 --no-workspaces 로 락 동기화 필요)
+# 의존성을 맞춘 뒤 Docker 스택(api + web)을 재빌드·기동합니다.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-echo "==> backend/package-lock.json 동기화 (Dockerfile npm ci용)"
-( cd backend && npm install --no-workspaces )
-
-echo "==> 루트 워크스페이스 install (로컬 npm run dev 정합성)"
+echo "==> 워크스페이스 install"
 npm install
 
 echo "==> Docker Compose 재빌드 및 백그라운드 기동"
-docker compose up --build -d
+# web 빌드 인자 VITE_*: 루트 .env + frontend/.env 를 순서대로 치환(동일 키는 뒤 파일 우선)
+env_args=()
+[[ -f "$ROOT/.env" ]] && env_args+=(--env-file "$ROOT/.env")
+[[ -f "$ROOT/frontend/.env" ]] && env_args+=(--env-file "$ROOT/frontend/.env")
+docker compose "${env_args[@]}" up --build -d
 
 echo "==> 완료."
 echo "    로그: docker compose logs -f api"
-echo "    DB 마이그레이션(필요 시): docker compose exec api npx prisma migrate deploy"

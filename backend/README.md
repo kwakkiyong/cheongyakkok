@@ -1,18 +1,25 @@
 # 청약콕 — 백엔드
 
-NestJS·Prisma·PostgreSQL 기반 REST API입니다. 공고·세대 CRUD, 엑셀 업로드 파싱을 제공합니다.
+NestJS 기반 API입니다. 주택 목록 파일을 업로드하면 **DB에 저장하지 않고** 파싱 결과(행·열 매핑)를 JSON으로 돌려줍니다. 지오코딩은 카카오 API(선택), 열 매핑·PDF 텍스트에서 세대 추출은 LLM(선택)을 사용합니다.
 
 ## 스택
 
 - NestJS 11, TypeScript
-- Prisma ORM 7, PostgreSQL
-- `pg` + `@prisma/adapter-pg`(Prisma 7 드라이버 어댑터)
-- exceljs(엑셀 파싱)
+- exceljs(xlsx/xls/csv), pdf-parse + LLM(PDF)
+- axios(지오코딩 등)
 
 ## 사전 준비
 
 - Node.js 20+
-- PostgreSQL 16 (또는 Docker로 `backend/docker-compose.yml`의 Postgres만 실행)
+
+## 데이터베이스
+
+**PostgreSQL은 사용하지 않습니다.** 예전 스택에서 Postgres 컨테이너만 띄워 두었다면 API와 무관하므로 중지·삭제해도 됩니다.
+
+```bash
+docker stop cheongyakkok-postgres-1 2>/dev/null || true
+# 또는 예전 프로젝트 이름의 postgres 컨테이너: docker ps 로 확인 후 docker stop / docker rm
+```
 
 ## 설치
 
@@ -20,13 +27,6 @@ NestJS·Prisma·PostgreSQL 기반 REST API입니다. 공고·세대 CRUD, 엑셀
 
 ```bash
 cd ..   # cheongyakkok 루트
-npm install
-```
-
-이 폴더만 단독으로 쓸 경우:
-
-```bash
-cd backend
 npm install
 ```
 
@@ -38,22 +38,10 @@ cp .env.example .env
 
 | 변수 | 설명 |
 |------|------|
-| `DATABASE_URL` | PostgreSQL 연결 문자열 |
 | `PORT` | HTTP 포트(기본 3000) |
 | `CORS_ORIGIN` | (선택) 허용 출처, 쉼표 구분 |
-
-## 데이터베이스
-
-Postgres가 떠 있는 상태에서:
-
-```bash
-npm run prisma:generate
-npx prisma migrate deploy
-npm run prisma:seed
-```
-
-- **시드**: 모의 공고·세대 데이터 삽입(스크립트는 기존 데이터 삭제 후 재삽입할 수 있음).
-- **개발 중 스키마 변경**: `npm run prisma:migrate`(대화형 `migrate dev`)를 사용할 수 있습니다.
+| `OPENAI_API_KEY` | PDF 세대 추출·엑셀 열 LLM 매핑 등(미설정 시 키워드 매핑 위주) |
+| `KAKAO_API_KEY` | 주소→좌표(미설정 시 좌표는 목(mock) 값) |
 
 ## 실행
 
@@ -77,9 +65,7 @@ npm run start:prod
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| `GET` | `/announcements` | 공고 목록(`region`, `status`, `listingType` 쿼리) |
-| `GET` | `/announcements/:id` | 공고 상세 + 세대 목록 |
-| `POST` | `/upload-excel` | 엑셀 업로드(`multipart`: `file`, `announcementId`) |
+| `POST` | `/parse-housing` | 주택 목록 파일(`multipart`: `file`) — xlsx/xls/csv/pdf |
 
 ## 테스트
 
@@ -90,16 +76,7 @@ npm run test:e2e    # Jest E2E
 
 ## Docker
 
-API 이미지는 `Dockerfile`과 루트 `docker-compose.yml`의 `api` 서비스를 참고하세요.  
-컨테이너 기동 시 `prisma migrate deploy` 후 서버가 시작됩니다.
-
-Postgres **만** 로컬에서 띄우려면:
-
-```bash
-docker compose up -d
-```
-
-(`backend/docker-compose.yml`)
+`Dockerfile`과 저장소 루트 `docker-compose.yml`의 `api` 서비스를 참고하세요. 이미지는 `node dist/main.js`로 기동합니다.
 
 ## 전체 구동 안내
 
