@@ -3,3 +3,6 @@ node_modules/
 *.log
 .env
 .env.local
+
+# Editor local history (never commit — may contain secrets)
+.history/
